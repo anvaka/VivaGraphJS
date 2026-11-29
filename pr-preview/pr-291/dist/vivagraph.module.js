@@ -1,2 +1,0 @@
-/*! VivaGraph 1.0.0-alpha.3 | BSD-3-Clause | https://github.com/anvaka/VivaGraphJS */
-export { G as GPU_MIN_NODES, P as PALETTE, c as createGraph, a as createLayout, b as createPicture, d as createScene, e as createView, f as dragNodes, h as fitLayout, i as hasHardwareWebGPU, j as hasNames, k as hoverNodes, l as inspectNodes, m as labelNodes, n as navigateNodes, p as pictureToSVG, o as placeNodes, q as pulseNodes, s as render, t as searchNodes, u as selectNodes, v as stepsForFrame, w as styleNodes, x as toSVG, y as version } from './vivagraph.index.js';
