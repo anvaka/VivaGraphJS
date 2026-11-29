@@ -1,4 +1,4 @@
-# 1.0.0-alpha.3 (not released)
+# 1.0.0-alpha.3 (2026-11-29)
 
 * `viva.toSVG(options)`: the drawing as SVG text, with the colors, sizes, labels and camera
   angle of the screen. `area: 'all'` (the default) fits the whole graph to the picture, and
