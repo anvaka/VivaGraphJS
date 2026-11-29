@@ -473,6 +473,96 @@ test('a scroll zooms unless `wheel` says it pans', async () => {
   await page.close();
 });
 
+test('toSVG() gives the drawing as it is on screen', async () => {
+  let page = await openPage();
+  let seen = await page.evaluate(async () => {
+    let graph = Viva.createGraph();
+    ['Research', 'Design'].forEach(team => {
+      for (let i = 0; i < 6; i++) graph.addNode(team + ' ' + i, {team});
+      for (let i = 0; i < 6; i++) graph.addLink(team + ' ' + i, team + ' ' + ((i + 1) % 6));
+    });
+    graph.addLink('Research 0', 'Design 0');
+    let viva = window.viva = Viva.render(graph, {style: {colorBy: 'team'}, gpu: false});
+    await viva.ready;
+    await new Promise(resolve => { viva.on('settled', resolve); setTimeout(resolve, 8000); });
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    let parse = text => {
+      let doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+      if (doc.querySelector('parsererror')) throw new Error('not SVG: ' + text.slice(0, 200));
+      return doc.documentElement;
+    };
+    let count = (svg, name) => svg.querySelectorAll(name).length;
+    let out = {};
+    let box = viva.canvas.getBoundingClientRect();
+
+    let all = parse(viva.toSVG());
+    out.size = [+all.getAttribute('width') === box.width, +all.getAttribute('height') === box.height];
+    out.all = [count(all, 'circle'), count(all, 'path'), count(all, 'text')];
+    out.background = all.querySelector('rect').getAttribute('fill');
+    out.colors = Array.from(new Set(Array.from(all.querySelectorAll('circle')).map(c => c.parentNode.getAttribute('fill')))).sort();
+    out.names = Array.from(all.querySelectorAll('text')).map(t => t.textContent).sort().slice(0, 2);
+    // The whole graph, fitted: every disc inside the picture, and the drawing reaches its sides
+    let discs = Array.from(all.querySelectorAll('circle')).map(c => ({x: +c.getAttribute('cx'), y: +c.getAttribute('cy'), r: +c.getAttribute('r')}));
+    out.inside = discs.every(d => d.x - d.r >= 23 && d.x + d.r <= box.width - 23 && d.y - d.r >= 23 && d.y + d.r <= box.height - 23);
+    let reach = Math.min(Math.min(...discs.map(d => d.x - d.r)), Math.min(...discs.map(d => d.y - d.r)));
+    out.fitted = reach < 26;
+
+    // What the canvas shows: every node where the view draws it
+    let screen = parse(viva.toSVG({area: 'screen'}));
+    let circles = Array.from(screen.querySelectorAll('circle'));
+    let off = 0, at = 0;
+    graph.forEachNode(node => {
+      let p = viva.layout.getNodePosition(node.id);
+      let s = viva.view.toScreen(p.x, p.y, p.z || 0);
+      off = Math.max(off, Math.abs(+circles[at].getAttribute('cx') - s.x), Math.abs(+circles[at].getAttribute('cy') - s.y));
+      at += 1;
+    });
+    out.screen = [circles.length, off <= 0.051];
+
+    let sized = parse(viva.toSVG({width: 500}));
+    out.sized = [+sized.getAttribute('width'), Math.abs(+sized.getAttribute('height') - 500 * box.height / box.width) < 0.11];
+    let bare = parse(viva.toSVG({labels: false, background: false, title: 'Teams'}));
+    out.bare = [count(bare, 'text'), count(bare, 'rect'), bare.querySelector('title').textContent];
+
+    viva.setBackground('#ffffff');
+    let light = parse(viva.toSVG());
+    out.light = [light.querySelector('rect').getAttribute('fill'), light.querySelector('text').getAttribute('fill')];
+    try {
+      viva.toSVG({area: 'page'});
+    } catch (e) {
+      out.bad = e.message;
+    }
+    viva.dispose();
+
+    // Without the style module the view's own colors are drawn
+    let plain = Viva.render(graph, {style: false, labels: false, gpu: false, view: {nodeColor: 0xff8800ff, linkColor: 0x33333380}});
+    await plain.ready;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    let own = parse(plain.toSVG());
+    out.own = [own.querySelector('circle').parentNode.getAttribute('fill'), own.querySelector('path').parentNode.getAttribute('stroke'), count(own, 'text')];
+    plain.dispose();
+    return out;
+  });
+  assert.deepEqual(seen, {
+    size: [true, true],
+    all: [12, 13, 12],
+    background: '#0e1624',
+    colors: ['#3987e5', '#e66700'],
+    names: ['Design 0', 'Design 1'],
+    inside: true,
+    fitted: true,
+    screen: [12, true],
+    sized: [500, true],
+    bare: [0, 0, 'Teams'],
+    light: ['#ffffff', '#1b2433'],
+    bad: 'Unknown area: page. Expected `all` or `screen`',
+    own: ['#ff8800', '#333333', 0]
+  });
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
 test('a light background gets the light look, and setBackground() switches it', async () => {
   let page = await openPage();
   await page.evaluate(async () => {
@@ -574,7 +664,7 @@ test('the real graphs example loads a file, colors it and names its nodes', asyn
   await page.close();
 });
 
-test('the real graphs example is light or dark as the system is, and its button switches', async () => {
+test('the real graphs example is light or dark as the system is, its button switches, and SVG saves', async () => {
   let look = page => page.evaluate(() => ({
     graph: viva.view.getTheme(),
     page: getComputedStyle(document.documentElement).backgroundColor,
@@ -601,6 +691,16 @@ test('the real graphs example is light or dark as the system is, and its button 
   await page.waitForFunction(() => /252 nodes/.test(document.getElementById('text').textContent));
   assert.deepEqual(await look(page), {graph: 'light', page: 'rgb(255, 255, 255)', button: 'Dark', address: '?graph=countries&theme=light'});
   assert.deepEqual(await cornerColor(page), [255, 255, 255], 'the canvas is white');
+
+  // The SVG button saves the drawing as a file named after the graph
+  let saved = await page.evaluate(async () => {
+    let file = null;
+    HTMLAnchorElement.prototype.click = function () { file = {name: this.download, href: this.href}; };
+    document.getElementById('save').click();
+    let text = await (await fetch(file.href)).text();
+    return [file.name, text.slice(0, 4), (text.match(/<circle /g) || []).length, /fill="#ffffff"/.test(text)];
+  });
+  assert.deepEqual(saved, ['countries.svg', '<svg', 252, true]);
   assert.deepEqual(page.errors, []);
   await page.close();
 });

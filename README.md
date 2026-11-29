@@ -41,6 +41,8 @@ and the modules that live next to it. `render()` makes the choices their
   screen-reader navigation (Enter, arrows, `?` lists the keys). Mouse, pen and touch follow the
   same rules.
 * **Any number of dimensions.** `layout: {dimensions: 3}` gives a 3D drawing you can turn.
+* **SVG out.** `viva.toSVG()` gives the drawing as a vector picture for a paper or a slide, and
+  `toSVG(graph, layout)` makes one in Node, without a browser.
 
 ## Install
 
@@ -108,6 +110,7 @@ child of the element, so what the element already holds (a legend, a toolbar) st
 | `viva.restart()` | A fresh layout of the same graph with the same settings. Returns a promise. |
 | `viva.fit()` | Bring the whole drawing back into view. |
 | `viva.setBackground(color)` | A new canvas color; the look follows when it goes from dark to light or back. |
+| `viva.toSVG(options)` | The drawing as SVG text, as it is now. `area`: `'all'` (the whole graph, fitted; the default) or `'screen'` (what the canvas shows). `width`, `height`: the picture's size (the canvas's by default). `labels`: `true`, `false` or labels options (as on screen by default). `background: false`: see-through. See [Saving a picture](#recipes). |
 | `viva.stats()` | `{backend, gpuReason, running, settled, steps, msPerStep, stepsPerFrame, nodes, links}`. `gpuReason` says why a layout that asked for WebGPU runs on the CPU. |
 | `viva.on(name, fn)`, `viva.off(name, fn)` | `'settled'` (`{step, reason}`) when the layout has settled, `'wake'` when it moves again. |
 | `viva.setStepsPerFrame(n)` | Change `stepsPerFrame`. |
@@ -136,6 +139,38 @@ light.addEventListener('change', () => viva.setBackground(background()));
 ```
 
 The canvas is all `render()` paints: the rest of the page is yours.
+
+**Saving a picture.** `viva.toSVG()` returns the drawing as SVG text, with the colors, sizes,
+labels and camera angle of the screen, and without highlights. It comes from the graph and the
+layout, not from the canvas's pixels, so it is sharp at any size:
+
+``` js
+const svg = viva.toSVG({width: 1600});          // the whole graph; {area: 'screen'} for what shows
+const link = document.createElement('a');
+link.href = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'}));
+link.download = 'graph.svg';
+link.click();
+```
+
+The same picture needs no browser. In Node, lay the graph out and write the file:
+
+``` js
+import {writeFileSync} from 'node:fs';
+import {createGraph, createLayout, toSVG} from 'vivagraphjs';
+
+const graph = createGraph();
+graph.addLink('Alice', 'Bob');
+const layout = createLayout(graph);
+for (let i = 0; i < 300; ++i) layout.step();
+writeFileSync('graph.svg', toSVG(graph, layout, {
+  width: 1200, height: 800, labels: true,
+  style: {colorBy: 'team', background: '#ffffff'}
+}));
+```
+
+Its options are those of the [picture module](https://github.com/anvaka/ngraph.forcelayout/tree/main/modules/view#pictures-without-webgl).
+A picture names 50 nodes or so, as the screen does; `labels: {max: 300}` names more. Every link
+is its own path, so a graph of 100,000 links makes a file of several megabytes.
 
 **Reacting to the user.** The view reports taps, hovers, drags and selection changes, each with
 the node under the pointer:
@@ -175,7 +210,7 @@ viva.view.invalidate();   // positions changed outside of a layout step
 **Putting the parts together yourself.** `createLayout`, `createScene`, `createView`,
 `placeNodes` and the view's modules (`styleNodes`, `fitLayout`, `labelNodes`, `hoverNodes`,
 `dragNodes`, `selectNodes`, `inspectNodes`, `navigateNodes`, `searchNodes`, `pulseNodes`) are
-exported. [src/render.js](src/render.js) is a few hundred lines that show how they fit.
+exported, and so are `toSVG`, `createPicture` and `pictureToSVG`. [src/render.js](src/render.js) is a few hundred lines that show how they fit.
 
 ## Examples
 
@@ -189,7 +224,7 @@ exported. [src/render.js](src/render.js) is a few hundred lines that show how th
   [air routes](https://anvaka.github.io/VivaGraphJS/examples/graphs.html?graph=air-routes),
   [US counties](https://anvaka.github.io/VivaGraphJS/examples/graphs.html?graph=us-counties),
   [74,000 English nouns](https://anvaka.github.io/VivaGraphJS/examples/graphs.html?graph=wordnet-nouns)
-  and a dozen more. ([source](examples/graphs.html), [data](examples/data))
+  and a dozen more. Its SVG button saves the drawing as a file. ([source](examples/graphs.html), [data](examples/data))
 * [Hello](https://anvaka.github.io/VivaGraphJS/examples/hello.html): four nodes, one call. ([source](examples/hello.html))
 * [Colors from the data](https://anvaka.github.io/VivaGraphJS/examples/groups.html), with a legend. ([source](examples/groups.html))
 * [Light and dark](https://anvaka.github.io/VivaGraphJS/examples/light.html): a white background, and a button that switches. ([source](examples/light.html))
@@ -219,6 +254,7 @@ draw the view.
 | `layout.pinNode()`, `layout.setNodePosition()` | the same, on `viva.layout` |
 | `graphics.node(...)` / `graphics.link(...)` with SVG elements | not there: nodes are discs and links are lines, colored and sized from the data (`style`), with labels and tooltips |
 | `Viva.Graph.View.webglGraphics()` and its custom shaders | not there: `render()` always draws with WebGL |
+| `Viva.Graph.View.svgGraphics()` | on screen, not there; `viva.toSVG()` gives the drawing as an SVG picture |
 | `Viva.Graph.Layout.constant` | not there |
 | `Viva.Graph.centrality`, `Viva.Graph.generator`, `Viva.Graph.serializer` | use [ngraph.centrality](https://github.com/anvaka/ngraph.centrality), [ngraph.generators](https://github.com/anvaka/ngraph.generators), [ngraph.fromjson](https://github.com/anvaka/ngraph.fromjson) |
 

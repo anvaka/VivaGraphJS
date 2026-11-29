@@ -14,7 +14,9 @@ export {stepsForFrame, hasHardwareWebGPU} from './device.js';
 export {
   createGraph, createLayout, createScene, createView, placeNodes,
   styleNodes, fitLayout, labelNodes, hoverNodes, dragNodes, selectNodes, inspectNodes,
-  navigateNodes, searchNodes, pulseNodes, PALETTE
+  navigateNodes, searchNodes, pulseNodes, PALETTE,
+  // A graph and a layout as SVG text, without a canvas (in Node too): toSVG(graph, layout, options)
+  toSVG, createPicture, pictureToSVG
 } from './deps.js';
 
 export {default as version} from './version.js';
