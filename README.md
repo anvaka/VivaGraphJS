@@ -280,6 +280,16 @@ package has no dependencies. To work against a local checkout, `npm link` it:
 npm link ../ngraph.forcelayout
 ```
 
+To release, set the version in `package.json`, merge, and push its tag:
+
+``` sh
+git tag v1.0.0-alpha.3 && git push origin v1.0.0-alpha.3
+```
+
+[publish.yml](.github/workflows/publish.yml) tests that commit and publishes it to npm, under
+`next` for a pre-release and under `latest` otherwise. npm trusts the workflow, so there is no
+login and no token.
+
 ## License
 
 BSD 3-Clause. See [LICENSE](LICENSE).

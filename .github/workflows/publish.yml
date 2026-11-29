@@ -1,0 +1,49 @@
+name: Publish to npm
+
+# Pushing the tag v<version> publishes that version of package.json to npm. There is no token:
+# npm trusts this workflow of this repository (https://docs.npmjs.com/trusted-publishers), so
+# nobody logs in and nobody types a one-time code. A version with a dash (1.0.0-alpha.3) goes
+# out under the `next` tag, any other under `latest`.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write   # the identity npm checks
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x   # its npm (11.5.1 or later) knows trusted publishing
+          registry-url: https://registry.npmjs.org
+      - name: The tag names the version of package.json, on master
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, package.json says $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::$GITHUB_REF_NAME is not a commit of master"
+            exit 1
+          fi
+          case "$version" in
+            *-*) echo "tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:browser
+      - run: npm --version
+      - run: npm publish --tag ${{ steps.version.outputs.tag }}
