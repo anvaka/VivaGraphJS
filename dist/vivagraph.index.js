@@ -1,4 +1,4 @@
-/*! VivaGraph 1.0.0-alpha.2 | BSD-3-Clause | https://github.com/anvaka/VivaGraphJS */
+/*! VivaGraph 1.0.0-alpha.3 | BSD-3-Clause | https://github.com/anvaka/VivaGraphJS */
 function eventify(subject) {
   validateSubject$1(subject);
 
@@ -13568,6 +13568,36 @@ function defaultEnv() {
   };
 }
 
+// What a scroll does to the camera: the `wheel` option of the camera (see camera.js).
+
+const WHEEL_MODES = ['zoom', 'pan', 'auto'];
+
+// Events of one scroll gesture come less than this many ms apart
+const SCROLL_GAP = 200;
+
+/**
+ * Whether a scroll pans (otherwise it zooms). 'zoom': never. 'pan': always. 'auto': browsers don't
+ * say which device scrolled, but only a trackpad (or a tilting wheel, or Shift + wheel, which want
+ * to pan too) scrolls sideways. A scroll gesture (events less than SCROLL_GAP apart) that moves
+ * sideways pans from then on, also where it goes straight up or down; a mouse wheel zooms.
+ * `scroll`: {pans, at}, the gesture going on, kept between calls. `time`: now, in ms.
+ */
+function wheelPans(mode, w, scroll, time) {
+  if (mode === 'pan') return true;
+  if (mode !== 'auto') return false;
+  if (time - scroll.at > SCROLL_GAP) scroll.pans = false;
+  scroll.at = time;
+  if (w.deltaX) scroll.pans = true;
+  return scroll.pans;
+}
+
+/** Throws on a `wheel` option that isn't a mode */
+function checkWheel(mode) {
+  if (WHEEL_MODES.indexOf(mode) < 0) {
+    throw new Error('Unknown `wheel` of the camera: ' + mode + '. Expected `zoom`, `pan` or `auto`');
+  }
+}
+
 // The camera as an input handler: pointers nobody else claimed pan, zoom and rotate it, and so do
 // the wheel and keys. The camera itself stays w-gl's map controls (its pan, zoom about a point,
 // rotation and inertia); only their mouse, touch and keyboard listeners are replaced. The controls
@@ -13579,10 +13609,10 @@ function defaultEnv() {
 // the user prefers reduced motion.
 
 const DEFAULTS$6 = {
-  // 'auto': a mouse wheel zooms about the pointer, a trackpad's two-finger scroll pans (a scroll
-  // that moves sideways), and a pinch zooms. 'zoom': every scroll zooms. 'pan': every scroll pans,
-  // and a pinch or Cmd/Ctrl + wheel zooms.
-  wheel: 'auto',
+  // What a scroll does. 'zoom': every scroll zooms about the pointer, as on a map. 'pan': every
+  // scroll pans, as in a drawing tool. 'auto': a mouse wheel zooms and a trackpad's two-finger
+  // scroll (one that moves sideways) pans. A pinch and Cmd/Ctrl + wheel zoom in all three.
+  wheel: 'zoom',
   // Rotation and tilt of a 3D view (where the scene allows rotation): right or Alt drag, two-finger
   // twist and tilt, Q E R F. 'always': a 2D view turns too. false: never.
   rotate: true,
@@ -13606,17 +13636,15 @@ const KEYS = {
 };
 const ROTATING = {turnRight: true, turnLeft: true, tiltUp: true, tiltDown: true};
 
-// Events of one scroll gesture come less than this many ms apart
-const SCROLL_GAP = 200;
-
 /**
- * Takes over camera input of `scene`. Returns {handler, stop, dispose}: add `handler` to the
- * input, `stop()` stops the inertia, and `dispose()` gives the scene back its own controls.
+ * Takes over camera input of `scene`. Returns {handler, stop, dispose, getOptions, setOptions}: add
+ * `handler` to the input, `stop()` stops the inertia, `setOptions(change)` changes options while
+ * the camera runs, and `dispose()` gives the scene back its own controls.
  * `env`: {is3D() (whether the drawing has depth; default true), now(), reducedMotion(),
  * requestAnimationFrame, cancelAnimationFrame}, for the view and for tests.
  */
 function createCamera(scene, options = {}, env = {}) {
-  let settings = {...DEFAULTS$6, ...options};
+  let settings = checked({...DEFAULTS$6, ...options});
   let raf = env.requestAnimationFrame || (fn => requestAnimationFrame(fn));
   let cancelRaf = env.cancelAnimationFrame || (handle => cancelAnimationFrame(handle));
   let detached = document.createElement('div');
@@ -13686,7 +13714,17 @@ function createCamera(scene, options = {}, env = {}) {
     blur: releaseKeys
   };
 
-  return {handler, stop, dispose, controls};
+  return {
+    handler,
+    stop,
+    dispose,
+    controls,
+    getOptions: () => ({...settings}),
+    setOptions(change) {
+      settings = checked({...settings, ...change});
+      scroll.pans = false;
+    }
+  };
 
   function stop() {
     controls.panAnimation.cancel();
@@ -13779,18 +13817,8 @@ function createCamera(scene, options = {}, env = {}) {
     return true;
   }
 
-  // Whether a scroll pans. 'auto': browsers don't say which device scrolled, but only a trackpad
-  // (or a tilting wheel, or Shift + wheel, which want to pan too) scrolls sideways. A scroll
-  // gesture (events less than SCROLL_GAP apart) that moves sideways pans from then on, also where
-  // it goes straight up or down; a mouse wheel zooms.
   function scrollPans(w) {
-    if (settings.wheel === 'pan') return true;
-    if (settings.wheel !== 'auto') return false;
-    let time = now();
-    if (time - scroll.at > SCROLL_GAP) scroll.pans = false;
-    scroll.at = time;
-    if (w.deltaX) scroll.pans = true;
-    return scroll.pans;
+    return wheelPans(settings.wheel, w, scroll, now());
   }
 
   function key(e) {
@@ -13872,6 +13900,11 @@ function install(scene, sceneLike) {
 
 function settle(value, threshold) {
   return Math.abs(value) < threshold ? 0 : value;
+}
+
+function checked(settings) {
+  checkWheel(settings.wheel);
+  return settings;
 }
 
 // What part of the canvas the user can see. Other elements can cover it (a settings panel, a
@@ -15752,12 +15785,20 @@ const DIRECTIONS = {
 // Pixels a node moves per key press (Alt: fine steps)
 const STEP = 10, FINE_STEP = 1;
 
+// What the wheel does, by the camera's `wheel` option
+const WHEEL = 'wheel';
+const WHEEL_ROWS = {
+  zoom: ['Wheel, pinch', 'zoom'],
+  pan: ['Wheel', 'pans; a pinch or Cmd/Ctrl + wheel zooms'],
+  auto: ['Wheel, pinch', 'zoom; a trackpad’s two-finger swipe sideways pans']
+};
+
 // Pointer gestures: the same for a mouse, a pen and a finger (only the reach differs)
 const GESTURES = [
   ['Drag a node or its label', 'moves it; what lights up is what moves'],
   ['Drag the background', 'pans; so does a right or middle drag'],
   ['Two fingers', 'pinch to zoom and pan, also while one holds a node'],
-  ['Wheel, pinch', 'zoom; a trackpad’s two-finger swipe sideways pans'],
+  WHEEL,
   ['Double click or tap', 'zoom in; a two-finger tap zooms out'],
   ['Click or tap a node', 'its details and neighbours; Shift adds, Cmd/Ctrl toggles; the background clears'],
   ['Shift drag, or long press', 'on the background: a box that selects'],
@@ -15781,6 +15822,12 @@ const CARD_STYLE = 'position:fixed;z-index:2147483646;max-width:360px;padding:8p
   'font:12px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;';
 const HIDDEN_STYLE = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;' +
   'overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;';
+
+/** The help card's gesture rows ([gesture, what it does]) for a camera `wheel` mode */
+function gesturesFor(wheel) {
+  let row = WHEEL_ROWS[wheel] || WHEEL_ROWS.zoom;
+  return GESTURES.map(gesture => gesture === WHEEL ? row : gesture);
+}
 
 var navigateNodes = {
   name: 'navigate',
@@ -16176,7 +16223,8 @@ var navigateNodes = {
       let keys = keyRows();
       // A finger first sees what fingers do; a keyboard first sees the keys
       let coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-      let sections = coarse ? [['Gestures', GESTURES], ['Keys', keys]] : [['Keys', keys], ['Gestures', GESTURES]];
+      let gestures = gestureRows();
+      let sections = coarse ? [['Gestures', gestures], ['Keys', keys]] : [['Keys', keys], ['Gestures', gestures]];
       sections.forEach(([name, rows], i) => {
         let title = document.createElement('div');
         title.style.cssText = 'font-weight:600;margin:' + (i ? '8px' : '0') + ' 0 4px;';
@@ -16208,7 +16256,13 @@ var navigateNodes = {
       }
       placeOverCanvas(help, canvas, area, 'top');
       say('Keys: ' + keys.map(([name, what]) => `${name}: ${what}`).join('. ') + '. Gestures: ' +
-        GESTURES.map(([gesture, what]) => `${gesture}: ${what}`).join('. ') + '.');
+        gestures.map(([gesture, what]) => `${gesture}: ${what}`).join('. ') + '.');
+    }
+
+    // The gestures, with what the wheel does in this view
+    function gestureRows() {
+      let camera = ctx.view.getCameraOptions && ctx.view.getCameraOptions();
+      return gesturesFor(camera ? camera.wheel : 'zoom');
     }
 
     // The keys, with those of other modules that say so (fit's key)
@@ -19656,6 +19710,13 @@ function createView(scene, options = {}) {
     toScreen,
     getLayout: () => layout,
     getCamera: () => camera && camera.controls,
+    /** The camera's input options now (see camera.js); null when the view takes no input */
+    getCameraOptions: () => camera && camera.getOptions(),
+    /** Changes camera input options while the view runs: setCameraOptions({wheel: 'pan'}) */
+    setCameraOptions(change) {
+      if (camera) camera.setOptions(change);
+      return api;
+    },
     dispose,
     getElement: () => element
   };
@@ -20621,6 +20682,10 @@ const DEFAULTS = {
   labels: 'auto',
   // Hover, drag, select, tooltips, keyboard navigation and search
   interactive: true,
+  // What a scroll does. 'zoom': it zooms about the pointer, as on a map. 'pan': it pans, as in a
+  // drawing tool (a pinch or Cmd/Ctrl + wheel zooms). 'auto': a mouse wheel zooms, a trackpad's
+  // two-finger scroll pans.
+  wheel: 'zoom',
   // Keep the whole drawing in view until the user moves the camera. An object: fit options.
   fit: true,
   // More options for the view itself (nodeColor, linkColor, reach, ...)
@@ -20650,7 +20715,9 @@ function render(graph, target, options) {
   let layout = startLayout();
   let view, fitter = null;
   try {
-    view = createView(scene, Object.assign({graph, layout, theme: themeOf(hexOf(settings.background))}, settings.view));
+    view = createView(scene, Object.assign({graph, layout, theme: themeOf(hexOf(settings.background))}, settings.view, {
+      camera: Object.assign({wheel: settings.wheel}, settings.view && settings.view.camera)
+    }));
     attachModules();
   } catch (e) {
     // e.g. WebGL lacks what the view needs: leave nothing behind
@@ -21046,6 +21113,6 @@ function watchSize(canvas, onChange) {
 }
 
 // Kept equal to package.json's version (test/render.test.js checks)
-var version = '1.0.0-alpha.2';
+var version = '1.0.0-alpha.3';
 
 export { GPU_MIN_NODES as G, PALETTE as P, createLayout as a, createScene as b, createGraph as c, createView as d, dragNodes as e, fitLayout as f, getDefaultExportFromCjs as g, hasHardwareWebGPU as h, hasNames as i, hoverNodes as j, inspectNodes as k, labelNodes as l, pulseNodes as m, navigateNodes as n, render as o, placeNodes as p, selectNodes as q, requireFormula as r, searchNodes as s, stepsForFrame as t, styleNodes as u, version as v };
