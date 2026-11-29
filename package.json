@@ -45,7 +45,7 @@
     "@rollup/plugin-commonjs": "^29.0.3",
     "@rollup/plugin-node-resolve": "^16.0.3",
     "ngraph.events": "^1.4.0",
-    "ngraph.forcelayout": "https://codeload.github.com/anvaka/ngraph.forcelayout/tar.gz/917fb2bc2c00a67ab245023f06c32752a7df8ded",
+    "ngraph.forcelayout": "https://codeload.github.com/anvaka/ngraph.forcelayout/tar.gz/e9430f79dfbf0579cdd28ec6927218c0114b0e65",
     "ngraph.graph": "^20.1.2",
     "puppeteer-core": "^25.18.1",
     "rollup": "^4.68.8",

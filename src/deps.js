@@ -13,5 +13,7 @@ export {default as placeNodes} from 'ngraph.forcelayout/modules/pivot/index.js';
 export {
   default as createView,
   styleNodes, fitLayout, labelNodes, hoverNodes, dragNodes, selectNodes, inspectNodes,
-  navigateNodes, searchNodes, pulseNodes, PALETTE, parseColor, themeOf
+  navigateNodes, searchNodes, pulseNodes, PALETTE, parseColor, themeOf, THEMES
 } from 'ngraph.forcelayout/modules/view/index.js';
+// One still frame as SVG; needs no WebGL and no page
+export {toSVG, createPicture, pictureToSVG} from 'ngraph.forcelayout/modules/view/picture/index.js';

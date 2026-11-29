@@ -1,5 +1,11 @@
 # 1.0.0-alpha.3 (not released)
 
+* `viva.toSVG(options)`: the drawing as SVG text, with the colors, sizes, labels and camera
+  angle of the screen. `area: 'all'` (the default) fits the whole graph to the picture, and
+  `area: 'screen'` gives what the canvas shows.
+* `toSVG(graph, layout, options)`, `createPicture()` and `pictureToSVG()` are exported: the same
+  picture without a canvas or a browser, so Node can write a graph to an SVG file.
+* The real graphs example has an SVG button that saves the drawing.
 * A scroll zooms again, on a trackpad too, as it did in 0.x and as maps do. Since the first alpha
   a trackpad's two-finger scroll panned the drawing instead.
 * New option `wheel`: `'zoom'` (the default), `'pan'` (every scroll pans, as in a drawing tool; a

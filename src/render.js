@@ -16,7 +16,7 @@ import createEvents from 'ngraph.events';
 import {
   createLayout, createScene, createView, placeNodes,
   styleNodes, fitLayout, labelNodes, hoverNodes, dragNodes, selectNodes, inspectNodes,
-  navigateNodes, searchNodes, pulseNodes, parseColor, themeOf
+  navigateNodes, searchNodes, pulseNodes, parseColor, themeOf, THEMES, toSVG as pictureSVG
 } from './deps.js';
 import {frameBudgetOf, hasHardwareWebGPU, stepsForFrame} from './device.js';
 import {hasNames} from './names.js';
@@ -86,6 +86,10 @@ export default function render(graph, target, options) {
 
   let layout = startLayout();
   let view, fitter = null;
+  // What the style module was given, and the canvas color now: a picture is drawn by the same
+  let styleOptions = null, background = settings.background;
+  // A 2D canvas that measures label text for toSVG()
+  let measurer = null;
   try {
     view = createView(scene, Object.assign({graph, layout, theme: themeOf(hexOf(settings.background))}, settings.view, {
       camera: Object.assign({wheel: settings.wheel}, settings.view && settings.view.camera)
@@ -138,6 +142,7 @@ export default function render(graph, target, options) {
     restart,
     fit,
     setBackground,
+    toSVG,
     stats,
     setStepsPerFrame(n) { stepsPerFrame = Math.max(0, Math.round(n) || 0); },
     on(name, fn) { events.on(name, fn); return api; },
@@ -169,7 +174,8 @@ export default function render(graph, target, options) {
       let style = {background: settings.background};
       // Node sizes follow the length of links
       if (springLength > 0 && springLength !== 10) style.unit = springLength / 10;
-      view.use(styleNodes, Object.assign(style, settings.style));
+      styleOptions = Object.assign(style, settings.style);
+      view.use(styleNodes, styleOptions);
     } else {
       clearTo(settings.background);
     }
@@ -290,6 +296,7 @@ export default function render(graph, target, options) {
   function setBackground(color) {
     if (disposed) return;
     hexOf(color);
+    background = color;
     let style = view.getModule('style');
     if (style) style.update({background: color});
     else clearTo(color);
@@ -301,6 +308,62 @@ export default function render(graph, target, options) {
     let rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
     scene.setClearColor(rgb[0], rgb[1], rgb[2], 1);
     view.setTheme(themeOf(hex));
+  }
+
+  /**
+   * The drawing as SVG text, as it is now: the same colors, sizes and labels, seen as the camera
+   * sees it. For a file to save, a figure, a slide.
+   *
+   * `options`: `area` ('all': the whole graph, fitted to the picture; 'screen': what the canvas
+   * shows), `width` and `height` (the canvas's size in CSS pixels; one of them keeps its shape),
+   * `labels` (as on screen; true, false or options of the labels module), `background` (false:
+   * see-through), `padding` (24 pixels around a fitted drawing), `title`.
+   */
+  function toSVG(options) {
+    let wanted = Object.assign({area: 'all'}, options);
+    if (wanted.area !== 'all' && wanted.area !== 'screen') {
+      throw new Error('Unknown area: ' + wanted.area + '. Expected `all` or `screen`');
+    }
+    let box = canvas.getBoundingClientRect();
+    let shown = {width: box.width || 1200, height: box.height || 800};
+    let width = wanted.width || (wanted.height ? wanted.height * shown.width / shown.height : shown.width);
+    let height = wanted.height || width * shown.height / shown.width;
+    // The camera's picture, scaled when the SVG is another size than the canvas
+    let zoom = wanted.area === 'screen' ? width / shown.width : 1;
+    let project = (x, y, z) => {
+      let at = view.toScreen(x, y, z);
+      return at && {x: at.x * zoom, y: at.y * zoom, scale: at.scale * zoom};
+    };
+    let hex = hexOf(background);
+    let picture = {
+      width, height, project,
+      fit: wanted.area === 'all',
+      background: wanted.background,
+      nodeLabel: node => view.labelOf(node),
+      measure: textWidth,
+      title: wanted.title
+    };
+    if (wanted.padding !== undefined) picture.padding = wanted.padding;
+    if (styleOptions) {
+      picture.style = Object.assign({}, styleOptions, {background: hex});
+    } else {
+      // Without the style module the view's own options color and size the drawing
+      let own = settings.view || {}, theme = THEMES[themeOf(hex)];
+      picture.style = {background: hex, minSize: own.nodeMinSize || 0, room: own.nodeRoom || 0, linkWidth: own.linkWidth || 2};
+      picture.nodeColor = own.nodeColor !== undefined ? own.nodeColor : theme.nodeColor;
+      picture.linkColor = own.linkColor !== undefined ? own.linkColor : theme.linkColor;
+      picture.nodeSize = own.nodeSize || (node => (node.data && node.data.size) || 1);
+    }
+    if (wanted.labels !== undefined) picture.labels = wanted.labels;
+    else if (view.getModule('labels')) picture.labels = settings.labels && typeof settings.labels === 'object' ? settings.labels : true;
+    return pictureSVG(graph, layout, picture);
+  }
+
+  // A text's width in pixels, as the page's fonts draw it
+  function textWidth(text, font) {
+    if (!measurer) measurer = document.createElement('canvas').getContext('2d');
+    measurer.font = font;
+    return measurer.measureText(text).width;
   }
 
   /** Back to the whole drawing, following it again */
