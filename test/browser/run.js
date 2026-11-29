@@ -413,6 +413,66 @@ test('a script in <head> is told that the page has no body yet', async () => {
   await page.close();
 });
 
+test('a scroll zooms unless `wheel` says it pans', async () => {
+  let page = await openPage();
+  let seen = await page.evaluate(async () => {
+    let graph = Viva.createGraph();
+    ['Alice', 'Bob', 'Carol', 'Dave'].forEach((name, i, all) => graph.addLink(name, all[(i + 1) % all.length]));
+    // What a scroll at the middle of a fresh drawing did to the camera
+    async function scroll(options, wheel, change) {
+      let viva = Viva.render(graph, Object.assign({gpu: false}, options));
+      await viva.ready;
+      await new Promise(resolve => setTimeout(resolve, 200));
+      if (change) viva.view.setCameraOptions(change);
+      let position = viva.scene.getDrawContext().view.position;
+      let before = Array.from(position);
+      let box = viva.canvas.getBoundingClientRect();
+      viva.canvas.dispatchEvent(new WheelEvent('wheel', Object.assign({
+        clientX: box.left + box.width / 2, clientY: box.top + box.height / 2, bubbles: true, cancelable: true
+      }, wheel)));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      let moved = Math.hypot(position[0] - before[0], position[1] - before[1]) > 1e-3;
+      let zoomed = Math.abs(position[2] - before[2]) > 1e-3;
+      let navigate = viva.view.getModule('navigate');
+      navigate.help(true);
+      let help = document.querySelector('[role=dialog]').textContent;
+      viva.dispose();
+      return (zoomed ? 'zooms' : '') + (moved ? 'pans' : '') + (/Wheel, pinchzoomDouble/.test(help) ? ', help: zoom' : /Wheelpans/.test(help) ? ', help: pan' : ', help: auto');
+    }
+    let trackpad = {deltaX: 3, deltaY: 40}, mouse = {deltaX: 0, deltaY: 40};
+    let results = {
+      trackpad: await scroll({}, trackpad),
+      mouse: await scroll({}, mouse),
+      pan: await scroll({wheel: 'pan'}, mouse),
+      pinchWhenPanning: await scroll({wheel: 'pan'}, {deltaY: 4, ctrlKey: true}),
+      autoMouse: await scroll({wheel: 'auto'}, mouse),
+      autoTrackpad: await scroll({wheel: 'auto'}, trackpad),
+      viewOption: await scroll({view: {camera: {wheel: 'pan'}}}, mouse),
+      changedLater: await scroll({}, mouse, {wheel: 'pan'})
+    };
+    try {
+      Viva.render(graph, {wheel: 'scroll'});
+    } catch (e) {
+      results.bad = e.message;
+    }
+    results.left = document.querySelectorAll('canvas').length;
+    return results;
+  });
+  assert.deepEqual(seen, {
+    trackpad: 'zooms, help: zoom',
+    mouse: 'zooms, help: zoom',
+    pan: 'pans, help: pan',
+    pinchWhenPanning: 'zooms, help: pan',
+    autoMouse: 'zooms, help: auto',
+    autoTrackpad: 'pans, help: auto',
+    viewOption: 'pans, help: pan',
+    changedLater: 'pans, help: pan',
+    bad: 'Unknown `wheel` of the camera: scroll. Expected `zoom`, `pan` or `auto`',
+    left: 0
+  });
+  await page.close();
+});
+
 test('a light background gets the light look, and setBackground() switches it', async () => {
   let page = await openPage();
   await page.evaluate(async () => {
