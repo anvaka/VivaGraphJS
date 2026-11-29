@@ -94,6 +94,7 @@ child of the element, so what the element already holds (a legend, a toolbar) st
 | `style` | `{}` | How nodes and links look: `colorBy`, `palette`, `color`, `linkColors`, `minSize` and the rest of the view's [style module](https://github.com/anvaka/ngraph.forcelayout/tree/main/modules/view#style). `false`: leave colors and sizes to the `view` options. |
 | `labels` | `'auto'` | `'auto'`: labels when nodes have names (`data.label`, `data.name`, or ids that are words). `true`: always. `false`: never. An object: options of the [labels module](https://github.com/anvaka/ngraph.forcelayout/tree/main/modules/view#labels), such as `{importance: 'pagerank'}`. |
 | `interactive` | `true` | Hover, drag, select, tooltips, keyboard navigation and search. `false` leaves only the camera. |
+| `wheel` | `'zoom'` | What a scroll does. `'zoom'`: it zooms about the pointer, as on a map. `'pan'`: it pans, as in a drawing tool, and a pinch or Cmd/Ctrl + wheel zooms. `'auto'`: a mouse wheel zooms and a trackpad's two-finger scroll pans. A trackpad pinch zooms in all three. `viva.view.setCameraOptions({wheel: 'pan'})` changes it later. |
 | `fit` | `true` | Keep the whole drawing in view until the user moves the camera (the `0` key brings it back). An object: options of the [fit module](https://github.com/anvaka/ngraph.forcelayout/tree/main/modules/view#fit). |
 | `view` | `{}` | More options for the [view](https://github.com/anvaka/ngraph.forcelayout/tree/main/modules/view#usage) itself: `nodeColor`, `linkColor`, `nodeLabel`, `camera`, `reach`, ... |
 

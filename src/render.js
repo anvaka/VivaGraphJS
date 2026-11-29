@@ -54,6 +54,10 @@ const DEFAULTS = {
   labels: 'auto',
   // Hover, drag, select, tooltips, keyboard navigation and search
   interactive: true,
+  // What a scroll does. 'zoom': it zooms about the pointer, as on a map. 'pan': it pans, as in a
+  // drawing tool (a pinch or Cmd/Ctrl + wheel zooms). 'auto': a mouse wheel zooms, a trackpad's
+  // two-finger scroll pans.
+  wheel: 'zoom',
   // Keep the whole drawing in view until the user moves the camera. An object: fit options.
   fit: true,
   // More options for the view itself (nodeColor, linkColor, reach, ...)
@@ -83,7 +87,9 @@ export default function render(graph, target, options) {
   let layout = startLayout();
   let view, fitter = null;
   try {
-    view = createView(scene, Object.assign({graph, layout, theme: themeOf(hexOf(settings.background))}, settings.view));
+    view = createView(scene, Object.assign({graph, layout, theme: themeOf(hexOf(settings.background))}, settings.view, {
+      camera: Object.assign({wheel: settings.wheel}, settings.view && settings.view.camera)
+    }));
     attachModules();
   } catch (e) {
     // e.g. WebGL lacks what the view needs: leave nothing behind

@@ -1,4 +1,13 @@
-# 1.0.0-alpha.2 (not released)
+# 1.0.0-alpha.3 (not released)
+
+* A scroll zooms again, on a trackpad too, as it did in 0.x and as maps do. Since the first alpha
+  a trackpad's two-finger scroll panned the drawing instead.
+* New option `wheel`: `'zoom'` (the default), `'pan'` (every scroll pans, as in a drawing tool; a
+  pinch or Cmd/Ctrl + wheel zooms) or `'auto'` (what the alphas did: a mouse wheel zooms, a
+  trackpad's scroll pans). `viva.view.setCameraOptions({wheel: 'pan'})` changes it while the graph
+  is on screen, and the help card (`?`) names the one in use.
+
+# 1.0.0-alpha.2 (2026-11-28)
 
 * A light look. Give `background` a light color and the rest follows: dark links, names and
   rings, data colors darkened where they would be too pale, and a light tooltip, search box and
