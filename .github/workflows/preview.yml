@@ -24,10 +24,10 @@ jobs:
     # Forks can't push to gh-pages; only run for same-repo PRs.
     if: github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Skip the build entirely on close (the action only removes the folder).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: github.event.action != 'closed'
         with:
           node-version: 24  # keep in sync with deploy.yml
