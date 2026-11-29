@@ -12960,7 +12960,7 @@ function grow(ArrayType, array, size) {
 
   const PENDING = 0, DRAGGING = 1, CANCELLED = 2, DONE = 3;
 
-  const DEFAULTS$7 = {
+  const DEFAULTS$8 = {
     // Pixels a press moves before it is a drag
     dragDistance: {mouse: 3, pen: 6, touch: 10},
     doubleTapTime: 300,
@@ -13533,10 +13533,10 @@ function grow(ArrayType, array, size) {
   }
 
   function mergeSettings(custom = {}) {
-    let settings = {...DEFAULTS$7, ...custom};
-    settings.dragDistance = {...DEFAULTS$7.dragDistance, ...(custom.dragDistance || {})};
-    settings.doubleTapDistance = {...DEFAULTS$7.doubleTapDistance, ...(custom.doubleTapDistance || {})};
-    settings.longPressFor = {...DEFAULTS$7.longPressFor, ...(custom.longPressFor || {})};
+    let settings = {...DEFAULTS$8, ...custom};
+    settings.dragDistance = {...DEFAULTS$8.dragDistance, ...(custom.dragDistance || {})};
+    settings.doubleTapDistance = {...DEFAULTS$8.doubleTapDistance, ...(custom.doubleTapDistance || {})};
+    settings.longPressFor = {...DEFAULTS$8.longPressFor, ...(custom.longPressFor || {})};
     return settings;
   }
 
@@ -13614,7 +13614,7 @@ function grow(ArrayType, array, size) {
   // tilts. Motion that only eases (a double tap's zoom, the glide after a fling) is skipped when
   // the user prefers reduced motion.
 
-  const DEFAULTS$6 = {
+  const DEFAULTS$7 = {
     // What a scroll does. 'zoom': every scroll zooms about the pointer, as on a map. 'pan': every
     // scroll pans, as in a drawing tool. 'auto': a mouse wheel zooms and a trackpad's two-finger
     // scroll (one that moves sideways) pans. A pinch and Cmd/Ctrl + wheel zoom in all three.
@@ -13650,7 +13650,7 @@ function grow(ArrayType, array, size) {
    * requestAnimationFrame, cancelAnimationFrame}, for the view and for tests.
    */
   function createCamera(scene, options = {}, env = {}) {
-    let settings = checked$1({...DEFAULTS$6, ...options});
+    let settings = checked$1({...DEFAULTS$7, ...options});
     let raf = env.requestAnimationFrame || (fn => requestAnimationFrame(fn));
     let cancelRaf = env.cancelAnimationFrame || (handle => cancelAnimationFrame(handle));
     let detached = document.createElement('div');
@@ -15276,7 +15276,7 @@ function grow(ArrayType, array, size) {
   //
   // API: show(node), hide(), get() (the node shown, or null).
 
-  const STYLE = 'position:fixed;z-index:2147483646;max-width:280px;padding:6px 8px;border-radius:4px;' +
+  const STYLE$1 = 'position:fixed;z-index:2147483646;max-width:280px;padding:6px 8px;border-radius:4px;' +
     'font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'pointer-events:auto;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere;display:none;' +
     // A finger may scroll a docked card, but a pinch on it must not zoom the page
@@ -15301,7 +15301,7 @@ function grow(ArrayType, array, size) {
   // A canvas narrower than this (a phone) has no room beside a node: the card docks at the bottom,
   // in the band a width-bound drawing leaves free, at most DOCK_HEIGHT tall (it scrolls) and
   // narrow enough to leave room for buttons in a corner
-  const NARROW = 560, DOCK_HEIGHT = 150, DOCK_ROOM = 150;
+  const NARROW$1 = 560, DOCK_HEIGHT = 150, DOCK_ROOM = 150;
   // Smaller caps a card takes when it fits nowhere at its own size; it scrolls (and fades at its
   // edge) instead. On a narrow canvas only the heights apply.
   const COMPACT = [{width: 220, height: 110}, {width: 160, height: 72}];
@@ -15506,7 +15506,7 @@ function grow(ArrayType, array, size) {
           return;
         }
         card.style.display = 'block';
-        let narrow = rect.width < NARROW;
+        let narrow = rect.width < NARROW$1;
         if (narrow !== shown.narrow) {
           shown.narrow = narrow;
           shown.size = 0;
@@ -15685,7 +15685,7 @@ function grow(ArrayType, array, size) {
         card.setAttribute('role', 'tooltip');
         // It moves with the node it describes: it doesn't hide the canvas (see visible.js)
         card.setAttribute('data-graph-overlay', '');
-        card.style.cssText = STYLE;
+        card.style.cssText = STYLE$1;
         paint();
         // Its own size caps (STYLE's, or the `style` option's): what a card that shrank goes back to
         natural = {maxWidth: card.style.maxWidth, maxHeight: card.style.maxHeight};
@@ -17046,7 +17046,7 @@ function grow(ArrayType, array, size) {
     let margin = options.margin || 0;
     let max = options.max !== undefined ? options.max : Infinity;
     let blocked = options.blocked;
-    let slack = options.slack;
+    let slack = options.slack || 0;
     let grid = createGrid(options.width, options.height, options.cell || 32, margin);
     let spacing = options.spacing && options.spacing.x > 0 && options.spacing.y > 0 ? createSpacing(options.spacing, options.keep || 0.7) : null;
     let placed = [];
@@ -17276,6 +17276,33 @@ function grow(ArrayType, array, size) {
     return order;
   }
 
+  /**
+   * Each row's tier (an index into `tiers`), from the order of rows and their scores. A tier holds
+   * the rows ranked below its `count` and below its `share` of `nodeCount` nodes, but at least
+   * `min` of them. Equal rows get equal tiers: a tie takes the last tier of its members, so when a
+   * grid's nodes are all alike, none of them looks more important than the others.
+   */
+  function tiersOf(order, scores, tiers, nodeCount) {
+    let tier = new Uint8Array(scores.length);
+    let bounds = tiers.map(t => {
+      let bound = Math.ceil((t.share === undefined ? 1 : t.share) * nodeCount);
+      if (t.count !== undefined) bound = Math.min(bound, t.count);
+      return Math.max(t.min || 0, bound);
+    });
+    for (let i = 0; i < order.length; ++i) {
+      let t = 0;
+      while (t < bounds.length - 1 && i >= bounds[t]) t += 1;
+      tier[order[i]] = t;
+    }
+    for (let start = 0, i = 1; i <= order.length; ++i) {
+      if (i < order.length && scores[order[i]] === scores[order[start]]) continue;
+      let t = tier[order[i - 1]];
+      for (let k = start; k < i; ++k) tier[order[k]] = t;
+      start = i;
+    }
+    return tier;
+  }
+
   // A 32-bit integer hash (lowbias32): neighbouring rows land far apart
   function scramble(x) {
     x ^= x >>> 16;
@@ -17321,6 +17348,73 @@ function grow(ArrayType, array, size) {
     }
     for (let i = 0; i < count; ++i) if (present[i]) scores[i] = rank[i];
     return scores;
+  }
+
+  // The labels module's options and the rules that turn them into numbers: how many labels a canvas
+  // takes, and how far apart they keep. Shared by the module (modules/labels.js) and by pictures
+  // drawn without it (picture/).
+
+  const DEFAULTS$6 = {
+    importance: 'degree',
+    max: 0,
+    // Text sizes by rank: a tier holds the nodes ranked below `count` (and below `share` of all
+    // nodes), so a big graph has as few big labels as a small one. `tone` is the text's brightness:
+    // the small labels recede and the big ones read first, as on a map.
+    tiers: [
+      {count: 20, share: 0.05, min: 3, size: 16, weight: 600, tone: 1},
+      {count: 200, share: 0.3, min: 10, size: 13, weight: 500, tone: 0.85},
+      {share: 1, min: 0, size: 12, weight: 400, tone: 0.75}
+    ],
+    // How far apart the nodes of two labels must be ({x, y} CSS pixels, an ellipse), for a sparser,
+    // more even spread than padding gives. Off by default
+    spacing: 'auto',
+    // One label per this many square CSS pixels of canvas at most (20 to 150): about as many at
+    // every zoom, so zooming in brings other names, not more of them
+    area: 14000,
+    // Pixels kept free around each label: room to breathe, so dense parts aren't a wall of text
+    padding: 'auto',
+    font: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    color: undefined,
+    halo: undefined,
+    haloWidth: 2,
+    gap: 3,
+    every: 250,
+    fade: 300,
+    maxLength: 40
+  };
+
+  /** Pixels kept free around each label. 'auto': 8 on a desktop, less on a small screen (4 at the least) */
+  function paddingFor(padding, screen) {
+    if (padding !== 'auto') return padding;
+    return Math.round(Math.min(8, Math.max(4, Math.min(screen.width, screen.height) / 110)));
+  }
+
+  // 'auto': labels spread out in proportion to how many nodes each one stands for. Where a label
+  // stands for a handful of nodes (London, Mammals), they pack as they fit; where it stands for
+  // hundreds (a 74k-node graph at fit), the nodes of two labels keep up to {x: 90, y: 36} pixels
+  // apart, so the picture shows the drawing with a few names over it, not a carpet of names.
+  function spacingFor(spacing, screen, max) {
+    if (spacing !== 'auto') return spacing;
+    let on = 0;
+    for (let i = 0; i < screen.onScreen.length; ++i) on += screen.onScreen[i];
+    let perLabel = on / Math.max(1, max);
+    // 0 up to 20 nodes a label, 1 from 200
+    let f = Math.min(1, Math.max(0, Math.log10(Math.max(perLabel, 1)) - 1.3));
+    // ...and with the screen: a phone's names are fewer already
+    f *= Math.min(1, Math.min(screen.width, screen.height) / 700);
+    return f > 0 ? {x: 90 * f, y: 36 * f} : null;
+  }
+
+  /** Labels at most on a canvas of `screen`'s size: `max`, or one per `area` pixels (30 to 150) */
+  function maxLabels(settings, screen) {
+    return settings.max || Math.round(Math.min(150, Math.max(30, screen.width * screen.height / settings.area)));
+  }
+
+  /** The labels module's options with its defaults; every tier complete */
+  function labelSettings(options = {}) {
+    let settings = Object.assign({}, DEFAULTS$6, options);
+    settings.tiers = (options.tiers || DEFAULTS$6.tiers).map(t => Object.assign({share: 1, min: 0, size: 12, weight: 400, tone: 1}, t));
+    return settings;
   }
 
   // labels: node labels that stay put while the layout moves.
@@ -17388,34 +17482,6 @@ function grow(ArrayType, array, size) {
   // width, height, alpha, front}], CSS pixels, in drawing order), stats() ({labels, placements,
   // lastMs, maxMs}), dispose().
 
-  const DEFAULTS$5 = {
-    importance: 'degree',
-    max: 0,
-    // Text sizes by rank: a tier holds the nodes ranked below `count` (and below `share` of all
-    // nodes), so a big graph has as few big labels as a small one. `tone` is the text's brightness:
-    // the small labels recede and the big ones read first, as on a map.
-    tiers: [
-      {count: 20, share: 0.05, min: 3, size: 16, weight: 600, tone: 1},
-      {count: 200, share: 0.3, min: 10, size: 13, weight: 500, tone: 0.85},
-      {share: 1, min: 0, size: 12, weight: 400, tone: 0.75}
-    ],
-    // How far apart the nodes of two labels must be ({x, y} CSS pixels, an ellipse), for a sparser,
-    // more even spread than padding gives. Off by default
-    spacing: 'auto',
-    // One label per this many square CSS pixels of canvas at most (20 to 150): about as many at
-    // every zoom, so zooming in brings other names, not more of them
-    area: 14000,
-    // Pixels kept free around each label: room to breathe, so dense parts aren't a wall of text
-    padding: 'auto',
-    font: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    color: undefined,
-    halo: undefined,
-    haloWidth: 2,
-    gap: 3,
-    every: 250,
-    fade: 300,
-    maxLength: 40
-  };
   // For this long after a selection ends, the labels from before it come first (ms)
   const RESTORE_TIME = 1200;
   // A label placed less than this long ago is kept before older ones
@@ -17423,7 +17489,7 @@ function grow(ArrayType, array, size) {
   // At most this many selected nodes are labelled for sure, and this many of their neighbours first
   const FORCED_SELECTED = 50, NEIGHBOURS = 200;
   // How many candidates (per label wanted) a placement looks at before it stops
-  const LOOK_AT = 12;
+  const LOOK_AT$1 = 12;
   // Pixels a label on screen may come closer to others before it gives way: a running layout
   // jiggles nodes by a few pixels, and without this the labels packed tightest blink out and
   // back, or jump to another side, as their neighbours move
@@ -17439,7 +17505,7 @@ function grow(ArrayType, array, size) {
   var labelNodes = {
     name: 'labels',
     attach(ctx, options = {}) {
-      let settings = merge(options);
+      let settings = labelSettings(options);
       let graph = ctx.graph;
       let atlas = createLabelAtlas(ctx.gl);
       let program = createLabelProgram(ctx.gl, ctx.instancing);
@@ -17540,7 +17606,7 @@ function grow(ArrayType, array, size) {
 
       return {
         update(newOptions) {
-          settings = merge(Object.assign({}, options, newOptions));
+          settings = labelSettings(Object.assign({}, options, newOptions));
           options = Object.assign({}, options, newOptions);
           look.fade = settings.fade / 1000;
           look.gap = settings.gap;
@@ -17650,7 +17716,7 @@ function grow(ArrayType, array, size) {
         }
         nodeSizes = screen.sizes;
         if (!ranked || ranked.count !== screen.x.length) ranked = rank(screen.x.length);
-        let max = settings.max || Math.round(Math.min(150, Math.max(30, screen.width * screen.height / settings.area)));
+        let max = maxLabels(settings, screen);
 
         let covered = coveredTest(ctx.visibleArea());
         let spacing = spacingFor(settings.spacing, screen, max);
@@ -17759,7 +17825,7 @@ function grow(ArrayType, array, size) {
           return ranked.position[rowOf(a.node)] - ranked.position[rowOf(b.node)];
         });
         before.forEach(label => add(label.node, false));
-        let lookAt = max * LOOK_AT;
+        let lookAt = max * LOOK_AT$1;
         let order = ranked.order, nodes = screen.nodes;
         for (let i = 0, seen = 0; i < order.length && seen < lookAt; ++i) {
           let row = order[i];
@@ -18040,26 +18106,7 @@ function grow(ArrayType, array, size) {
         let order = rankRows(scores);
         let position = new Uint32Array(rows);
         for (let i = 0; i < order.length; ++i) position[order[i]] = i;
-        let tier = new Uint8Array(rows);
-        let nodes = graph.getNodesCount();
-        let bounds = settings.tiers.map(t => {
-          let bound = Math.ceil((t.share === undefined ? 1 : t.share) * nodes);
-          if (t.count !== undefined) bound = Math.min(bound, t.count);
-          return Math.max(t.min || 0, bound);
-        });
-        for (let i = 0; i < order.length; ++i) {
-          let t = 0;
-          while (t < bounds.length - 1 && i >= bounds[t]) t += 1;
-          tier[order[i]] = t;
-        }
-        // Equal nodes get equal text: a tie takes the smallest size of its members, so when a grid's
-        // nodes are all alike, none of them looks more important than the others
-        for (let start = 0, i = 1; i <= order.length; ++i) {
-          if (i < order.length && scores[order[i]] === scores[order[start]]) continue;
-          let t = tier[order[i - 1]];
-          for (let k = start; k < i; ++k) tier[order[k]] = t;
-          start = i;
-        }
+        let tier = tiersOf(order, scores, settings.tiers, graph.getNodesCount());
         return {count: rows, order, position, tier};
       }
 
@@ -18123,27 +18170,6 @@ function grow(ArrayType, array, size) {
     };
   }
 
-  // 'auto': labels spread out in proportion to how many nodes each one stands for. Where a label
-  // stands for a handful of nodes (London, Mammals), they pack as they fit; where it stands for
-  // hundreds (a 74k-node graph at fit), the nodes of two labels keep up to {x: 90, y: 36} pixels
-  // apart, so the picture shows the drawing with a few names over it, not a carpet of names.
-  function paddingFor(padding, screen) {
-    if (padding !== 'auto') return padding;
-    return Math.round(Math.min(8, Math.max(4, Math.min(screen.width, screen.height) / 110)));
-  }
-
-  function spacingFor(spacing, screen, max) {
-    if (spacing !== 'auto') return spacing;
-    let on = 0;
-    for (let i = 0; i < screen.onScreen.length; ++i) on += screen.onScreen[i];
-    let perLabel = on / Math.max(1, max);
-    // 0 up to 20 nodes a label, 1 from 200
-    let f = Math.min(1, Math.max(0, Math.log10(Math.max(perLabel, 1)) - 1.3));
-    // ...and with the screen: a phone's names are fewer already
-    f *= Math.min(1, Math.min(screen.width, screen.height) / 700);
-    return f > 0 ? {x: 90 * f, y: 36 * f} : null;
-  }
-
   function overlapsAny(box, list) {
     for (let i = 0; i < list.length; i += 4) {
       if (box.x < list[i] + list[i + 2] && box.x + box.width > list[i] && box.y < list[i + 1] + list[i + 3] && box.y + box.height > list[i + 1]) return true;
@@ -18159,12 +18185,6 @@ function grow(ArrayType, array, size) {
   // Pixels a ring adds around a node (the view's styles: halo and ring), or 0 without a ring
   function ringOf(styles, ring) {
     return ring ? (styles.ringGap || 0) + (styles.ringWidth || 0) : 0;
-  }
-
-  function merge(options) {
-    let settings = Object.assign({}, DEFAULTS$5, options);
-    settings.tiers = (options.tiers || DEFAULTS$5.tiers).map(t => Object.assign({share: 1, min: 0, size: 12, weight: 400, tone: 1}, t));
-    return settings;
   }
 
   function rgba$1(color) {
@@ -18192,7 +18212,7 @@ function grow(ArrayType, array, size) {
   //
   // API: start(nodeOrId), stop(), dispose().
 
-  const DEFAULTS$4 = {
+  const DEFAULTS$5 = {
     on: ['search'],
     color: undefined,
     halo: undefined,
@@ -18245,7 +18265,7 @@ function grow(ArrayType, array, size) {
   var pulseNodes = {
     name: 'pulse',
     attach(ctx, options = {}) {
-      let settings = Object.assign({}, DEFAULTS$4, options);
+      let settings = Object.assign({}, DEFAULTS$5, options);
       let gl = ctx.gl;
       let info = createProgram(gl, VERTEX, FRAGMENT, ['point'],
         ['modelViewProjection', 'positions', 'positionsSize', 'resolution', 'row', 'reach', 'color', 'halo', 'radius', 'width', 'alpha']);
@@ -18387,7 +18407,7 @@ function grow(ArrayType, array, size) {
   // Categories past the palette
   const OTHER = '#6e7a8d';
 
-  const DEFAULTS$3 = {
+  const DEFAULTS$4 = {
     colorBy: undefined,
     palette: null,
     linkColors: null,
@@ -18410,7 +18430,7 @@ function grow(ArrayType, array, size) {
   var styleNodes = {
     name: 'style',
     attach(ctx, options = {}) {
-      let settings = Object.assign({}, DEFAULTS$3, options);
+      let settings = Object.assign({}, DEFAULTS$4, options);
       let view = ctx.view, graph = ctx.graph;
       let colors = null;
       let alpha = settings.alpha[1], minSize = settings.minSize;
@@ -18611,7 +18631,7 @@ function grow(ArrayType, array, size) {
    * color or link => color, legend}. `options` as the module's.
    */
   function colorsOf(graph, options = {}) {
-    let settings = Object.assign({}, DEFAULTS$3, options);
+    let settings = Object.assign({}, DEFAULTS$4, options);
     let background = backgroundOf(settings.background);
     let theme = THEMES[themeOf(background)];
     let readableOn = hex => readable(hex, background);
@@ -18821,7 +18841,7 @@ function grow(ArrayType, array, size) {
   // Pixels the middle of the free area may move, as it grows, before the drawing follows it
   const SMALL_SHIFT = 32;
 
-  const DEFAULTS$2 = {
+  const DEFAULTS$3 = {
     // pixels between the drawing and the edges of what shows
     padding: 24,
     // more pixels at the sides and at the top and bottom while labels are on
@@ -18854,7 +18874,7 @@ function grow(ArrayType, array, size) {
   var fitLayout = {
     name: 'fit',
     attach(ctx, options) {
-      let settings = {...DEFAULTS$2, ...options};
+      let settings = {...DEFAULTS$3, ...options};
       let following = !!settings.follow;
       let pending = following;  // fit at the next frame, without easing
       let mine = null;          // the camera as this module left it
@@ -19493,7 +19513,7 @@ function grow(ArrayType, array, size) {
   // The view takes over camera input from the scene (see camera.js and input.js): pointers, the
   // wheel and keys go through one input layer, which modules share with the camera.
 
-  const DEFAULTS$1 = {
+  const DEFAULTS$2 = {
     // The text that stands for a node: in tooltips, search, announcements and labels
     nodeLabel: node => {
       let data = node.data;
@@ -19592,7 +19612,7 @@ function grow(ArrayType, array, size) {
     if (!graph) throw new Error('createView() needs a graph');
     let canvas = scene.getDrawContext().canvas;
 
-    let settings = {...DEFAULTS$1};
+    let settings = {...DEFAULTS$2};
     ['theme', 'nodeColor', 'linkColor', 'linkWidth', 'nodeSize', 'nodeLabel', 'nodeMinSize', 'nodeRoom', 'blend', 'fog'].forEach(name => {
       if (options[name] !== undefined) settings[name] = options[name];
     });
@@ -20179,11 +20199,16 @@ function grow(ArrayType, array, size) {
       return projected;
     }
 
-    /** Where a point of the scene is on the canvas: {x, y} in CSS pixels, or null behind the camera */
+    /**
+     * Where a point of the scene is on the canvas: {x, y, scale} in CSS pixels, or null behind the
+     * camera. `scale`: pixels per unit of the scene there.
+     */
     function toScreen(x, y, z = 0) {
       updateProjector();
-      let out = {x: 0, y: 0, w: 0};
-      return projector.toScreen(x, y, z, out) ? out : null;
+      let out = {x: 0, y: 0, w: 0, scale: 0};
+      if (!projector.toScreen(x, y, z, out)) return null;
+      out.scale = projector.pixelsPerUnit(out.w);
+      return out;
     }
 
     /**
@@ -20571,6 +20596,469 @@ function grow(ArrayType, array, size) {
     };
   }
 
+  // A picture (see index.js) as SVG text. Links are one path each, grouped by color and opacity, so
+  // crossing links add up as they do on the canvas. Nodes are circles, labels are text with a
+  // stroke under the fill for their halo (`paint-order`).
+
+  /**
+   * `options`: `precision` (1: decimals of coordinates), `title` (the document's <title>).
+   */
+  function pictureToSVG(picture, options = {}) {
+    let digits = options.precision !== undefined ? options.precision : 1;
+    let f = value => {
+      let text = value.toFixed(digits);
+      if (text.indexOf('.') >= 0) text = text.replace(/\.?0+$/, '');
+      return text === '-0' ? '0' : text;
+    };
+    let {width, height} = picture;
+    let out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${f(width)}" height="${f(height)}" viewBox="0 0 ${f(width)} ${f(height)}">`];
+    if (options.title) out.push(`<title>${escapeText(options.title)}</title>`);
+    if (picture.background) out.push(`<rect width="100%" height="100%" fill="${picture.background}"/>`);
+
+    if (picture.links.length) {
+      // By color and opacity, in the order they first come
+      let groups = new Map();
+      picture.links.forEach(link => {
+        let key = link.color + '|' + link.opacity;
+        let group = groups.get(key);
+        if (!group) groups.set(key, group = {link, paths: []});
+        group.paths.push(`<path d="M${f(link.x1)} ${f(link.y1)}L${f(link.x2)} ${f(link.y2)}"/>`);
+      });
+      out.push(`<g fill="none" stroke-width="${f(picture.linkWidth)}">`);
+      groups.forEach(group => {
+        out.push(`<g stroke="${group.link.color}"${opacity('stroke-opacity', group.link.opacity)}>`);
+        out.push(group.paths.join('\n'));
+        out.push('</g>');
+      });
+      out.push('</g>');
+    }
+
+    if (picture.nodes.length) {
+      // Runs of one color, in drawing order: a node drawn later stays over the ones before it
+      out.push('<g>');
+      let open = null;
+      picture.nodes.forEach(node => {
+        let key = node.color + '|' + node.opacity;
+        if (key !== open) {
+          if (open !== null) out.push('</g>');
+          out.push(`<g fill="${node.color}"${opacity('fill-opacity', node.opacity)}>`);
+          open = key;
+        }
+        out.push(`<circle cx="${f(node.x)}" cy="${f(node.y)}" r="${f(Math.max(node.radius, 0.05))}"/>`);
+      });
+      out.push('</g>');
+      out.push('</g>');
+    }
+
+    if (picture.labels.length) {
+      let first = picture.labels[0];
+      out.push(`<g font-family="${escapeAttribute(picture.font || 'sans-serif')}" paint-order="stroke" stroke-linejoin="round" ` +
+        `stroke="${first.halo}" stroke-width="${f(2 * first.haloWidth)}"${opacity('stroke-opacity', first.haloOpacity)}>`);
+      picture.labels.forEach(label => {
+        let own = '';
+        if (label.halo !== first.halo) own += ` stroke="${label.halo}"`;
+        if (label.haloWidth !== first.haloWidth) own += ` stroke-width="${f(2 * label.haloWidth)}"`;
+        if (label.anchor !== 'start') own += ` text-anchor="${label.anchor}"`;
+        if (label.weight && label.weight !== 400) own += ` font-weight="${label.weight}"`;
+        out.push(`<text x="${f(label.x)}" y="${f(label.y)}" font-size="${f(label.size)}"${own} fill="${label.color}">${escapeText(label.text)}</text>`);
+      });
+      out.push('</g>');
+    }
+    out.push('</svg>');
+    return out.join('\n') + '\n';
+
+    function opacity(name, value) {
+      return value < 1 ? ` ${name}="${+value.toFixed(4)}"` : '';
+    }
+  }
+
+  // Characters XML 1.0 has no place for
+  const INVALID = /[^\x09\x0A\x0D\x20-퟿-�\u{10000}-\u{10FFFF}]/gu;
+
+  function escapeText(text) {
+    return String(text).replace(INVALID, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function escapeAttribute(text) {
+    return escapeText(text).replace(/"/g, '&quot;');
+  }
+
+  // How wide a text is, without a font to ask: for pictures made where there is no canvas (Node).
+  // An estimate for a sans-serif UI font, a little on the wide side, so labels placed by it don't
+  // run into each other.
+
+  const NARROW = /[iljtfrI.,:;'`!|()[\]{} ]/;
+  const WIDE = /[mwMW@%]/;
+
+  /** Width in pixels of `text` in `font` (CSS: '600 16px system-ui, sans-serif') */
+  function estimateWidth(text, font) {
+    let size = 12, weight = 400;
+    let match = /(\d+(?:\.\d+)?)px/.exec(font || '');
+    if (match) size = +match[1];
+    match = /(?:^|\s)(\d{3}|bold)(?:\s|$)/.exec(font || '');
+    if (match) weight = match[1] === 'bold' ? 700 : +match[1];
+    let em = 0;
+    for (let ch of String(text)) {
+      let code = ch.codePointAt(0);
+      if (code >= 0x1100 && isWide(code)) em += 1;
+      else if (NARROW.test(ch)) em += 0.32;
+      else if (WIDE.test(ch)) em += 0.88;
+      else if (code >= 48 && code <= 57) em += 0.6;
+      else if (ch !== ch.toLowerCase()) em += 0.68;
+      else em += 0.56;
+    }
+    return em * size * (weight >= 600 ? 1.05 : 1);
+  }
+
+  // East Asian wide and fullwidth characters, and emoji: about a square each
+  function isWide(code) {
+    return (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf) ||
+      (code >= 0xac00 && code <= 0xd7a3) || (code >= 0xf900 && code <= 0xfaff) ||
+      (code >= 0xfe30 && code <= 0xfe4f) || (code >= 0xff00 && code <= 0xff60) ||
+      (code >= 0xffe0 && code <= 0xffe6) || (code >= 0x1f300 && code <= 0x1faff) ||
+      (code >= 0x20000 && code <= 0x3fffd);
+  }
+
+  // picture: one still frame of a graph, without WebGL or a page.
+  //
+  //   import {toSVG} from '.../modules/view/picture/index.js';
+  //   let svg = toSVG(graph, layout, {width: 1200, height: 800, style: {colorBy: 'team'}, labels: true});
+  //
+  // For a figure in a paper or a slide, a thumbnail made on a server, or a page whose browser has no
+  // WebGL. The picture follows the view's rules, so it looks like the view's drawing: colors,
+  // node sizes and link opacity as the style module sets them (modules/style.js), nodes that give
+  // way where they crowd (room.js), and labels ranked and placed as the labels module does
+  // (labels/). It has no highlights, no fog, and nothing moves.
+  //
+  // `createPicture(graph, layout, options)` returns what to draw, in pixels:
+  //
+  //   {width, height, background, theme, linkWidth, font,
+  //    links:  [{x1, y1, x2, y2, color, opacity, link}],
+  //    nodes:  [{x, y, radius, color, opacity, node}],
+  //    labels: [{x, y, anchor, text, size, weight, color, halo, haloOpacity, haloWidth, node, box}]}
+  //
+  // Colors are '#rrggbb'. A label's x, y is where its text starts ('start'), ends ('end') or is
+  // centered ('middle'), on the text's baseline; `box` is the room it takes. `pictureToSVG(picture)`
+  // writes it as SVG, and `toSVG(graph, layout, options)` does both.
+  //
+  // `layout`: anything with `getNodePosition(id)` ({x, y, z}), or `node => position`.
+  //
+  // Options:
+  // - `width`, `height` (1200, 800): the picture's size in pixels.
+  // - `fit` (true): the whole drawing, scaled to the picture with `padding` (24) pixels around it.
+  //   false: as `project` puts it, and what falls outside the picture is left out.
+  // - `project`: `(x, y, z) => {x, y, scale}` or null: where a point of the layout is in pixels, and
+  //   how many pixels a unit of the layout is there. Default: the layout seen from above (x to the
+  //   right, y up). A view gives its camera: `(x, y, z) => view.toScreen(x, y, z)`.
+  // - `style`: options of the style module (`colorBy`, `palette`, `linkColors`, `color`,
+  //   `background`, `unit`, `ink`, `alpha`, `crossLinks`, `minSize`, `room`, `linkWidth`).
+  // - `nodeColor`, `linkColor` (0xRRGGBBAA or a function of the node or link), `nodeSize`
+  //   (`node => diameter` in layout units): instead of the style's.
+  // - `background`: false leaves the picture see-through (the colors still suit the style's
+  //   background).
+  // - `labels` (false): true, or options of the labels module (`importance`, `max`, `tiers`,
+  //   `text`, `font`, `padding`, `spacing`, `gap`, `haloWidth`, `maxLength`, `area`).
+  // - `nodeLabel`: `node => text` (default: data.label, data.name, or the id).
+  // - `measure`: `(text, font) => width` in pixels, `font` as CSS ('600 16px system-ui'). Default:
+  //   an estimate from the characters; a page can measure with a canvas for a tighter fit.
+  // - `title`, `precision` (toSVG): the SVG's <title>, and the decimals of its coordinates (1).
+
+  const DEFAULTS$1 = {
+    width: 1200,
+    height: 800,
+    fit: true,
+    padding: 24,
+    project: null,
+    style: null,
+    nodeColor: undefined,
+    linkColor: undefined,
+    nodeSize: undefined,
+    background: undefined,
+    labels: false,
+    nodeLabel: node => {
+      let data = node.data;
+      if (data && typeof data === 'object') {
+        if (data.label !== undefined && data.label !== null) return String(data.label);
+        if (data.name !== undefined && data.name !== null) return String(data.name);
+      }
+      return String(node.id);
+    },
+    measure: estimateWidth
+  };
+
+  // The style module's defaults that the picture reads (see modules/style.js)
+  const STYLE = {background: '#0e1624', unit: 1, alpha: [0.05 / 255, 0.5], minSize: 3.5, room: 0.7, linkWidth: 2};
+  // How many candidates (per label wanted) placement looks at, as the labels module
+  const LOOK_AT = 12;
+
+  /** The graph as SVG text. `options`: createPicture's and pictureToSVG's (`title`, `precision`) */
+  function toSVG(graph, layout, options) {
+    return pictureToSVG(createPicture(graph, layout, options), options);
+  }
+
+  /** What to draw, in pixels (see the top of this file) */
+  function createPicture(graph, layout, options = {}) {
+    let settings = Object.assign({}, DEFAULTS$1, options);
+    let style = Object.assign({}, STYLE, settings.style);
+    let width = +settings.width, height = +settings.height;
+    if (!(width > 0) || !(height > 0)) throw new Error('A picture needs a width and a height above 0');
+    let background = parseColor(String(style.background));
+    if (!background) throw new Error('The picture needs a color for its background (`#rrggbb` where there is no page), and got: ' + style.background);
+    style.background = background;
+    let themeName = themeOf(background);
+    let theme = THEMES[themeName];
+    let colors = colorsOf(graph, style);
+
+    let picture = {
+      width, height,
+      background: settings.background === false ? null : background,
+      theme: themeName,
+      linkWidth: style.linkWidth,
+      font: null,
+      links: [], nodes: [], labels: []
+    };
+
+    // Nodes that have a position, in the graph's order
+    let positionOf = typeof layout === 'function' ? layout : node => layout.getNodePosition(node.id);
+    let nodes = [], rowOf = new Map(), places = [];
+    let depth = false;
+    graph.forEachNode(node => {
+      let at = positionOf(node);
+      if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return;
+      rowOf.set(node.id, nodes.length);
+      nodes.push(node);
+      places.push(at);
+      if (at.z) depth = true;
+    });
+    let n = nodes.length;
+    if (!n) return picture;
+
+    // Where they are in the picture: x, y in pixels, and pixels per unit there (0: not in it)
+    let project = settings.project || ((x, y) => ({x, y: -y, scale: 1}));
+    let data = new Float64Array(n * 4);
+    let px = new Float64Array(n), py = new Float64Array(n), scale = new Float64Array(n);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, seen = 0;
+    for (let i = 0; i < n; ++i) {
+      let at = places[i], z = at.z || 0;
+      data[4 * i] = at.x;
+      data[4 * i + 1] = at.y;
+      data[4 * i + 2] = z;
+      let p = project(at.x, at.y, z);
+      if (!p || !(p.scale > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      px[i] = p.x;
+      py[i] = p.y;
+      scale[i] = p.scale;
+      seen += 1;
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    if (!seen) return picture;
+
+    let sizeOf = settings.nodeSize || sizeByLinks(style.unit);
+    let sizes = new Float32Array(n);
+    let base = Infinity;
+    for (let i = 0; i < n; ++i) {
+      let size = +sizeOf(nodes[i]);
+      sizes[i] = size > 0 ? size : 0;
+      if (sizes[i] > 0 && sizes[i] < base) base = sizes[i];
+    }
+    if (!(base < Infinity)) base = 1;
+
+    let radius = new Float64Array(n);
+    if (settings.fit) {
+      // Twice: the first pass finds how wide the discs are, the second makes room for them
+      let padding = Math.max(0, +settings.padding || 0);
+      let scaled = fitTo(padding, padding);
+      measureDiscs();
+      let overX = 0, overY = 0;
+      for (let i = 0; i < n; ++i) {
+        if (!(scale[i] > 0)) continue;
+        overX = Math.max(overX, padding + radius[i] - px[i], px[i] + radius[i] - (width - padding));
+        overY = Math.max(overY, padding + radius[i] - py[i], py[i] + radius[i] - (height - padding));
+      }
+      if (scaled && (overX > 0 || overY > 0)) {
+        fitTo(padding + overX, padding + overY);
+        measureDiscs();
+      }
+    } else {
+      measureDiscs();
+    }
+
+    let inside = new Uint8Array(n);
+    for (let i = 0; i < n; ++i) {
+      if (!(scale[i] > 0)) continue;
+      let r = radius[i];
+      inside[i] = px[i] + r >= 0 && px[i] - r <= width && py[i] + r >= 0 && py[i] - r <= height ? 1 : 0;
+    }
+
+    addLinks();
+    addNodes();
+    if (settings.labels) addLabels();
+    return picture;
+
+    // Scales and moves what was projected so its box fits the picture, `padX` and `padY` pixels
+    // from its edges. Returns false when there is nothing to scale (one point).
+    function fitTo(padX, padY) {
+      let w = maxX - minX, h = maxY - minY;
+      let roomX = Math.max(1, width - 2 * padX), roomY = Math.max(1, height - 2 * padY);
+      let f = w > 0 && h > 0 ? Math.min(roomX / w, roomY / h) : w > 0 ? roomX / w : h > 0 ? roomY / h : 1;
+      let cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+      for (let i = 0; i < n; ++i) {
+        if (!(scale[i] > 0)) continue;
+        px[i] = (px[i] - cx) * f + width / 2;
+        py[i] = (py[i] - cy) * f + height / 2;
+        scale[i] *= f;
+      }
+      minX = width / 2 - w * f / 2;
+      maxX = width / 2 + w * f / 2;
+      minY = height / 2 - h * f / 2;
+      maxY = height / 2 + h * f / 2;
+      return w > 0 || h > 0;
+    }
+
+    // Every node's radius in pixels: its size, at least `minSize` pixels (less where nodes crowd
+    // the picture), and no wider than its room (see the style module and room.js)
+    function measureDiscs() {
+      let perNode = Math.max(maxX - minX, 1) * Math.max(maxY - minY, 1) / seen;
+      let minPixels = style.minSize > 0 ? Math.min(style.minSize, Math.max(1, Math.sqrt(0.15 * perNode))) : 0;
+      let diameter = new Float32Array(n), reach = new Float32Array(n), rooms = new Float32Array(n);
+      let share = style.room;
+      for (let i = 0; i < n; ++i) {
+        if (!(scale[i] > 0)) continue;
+        diameter[i] = Math.max(sizes[i], minPixels * Math.sqrt(Math.max(sizes[i] / base, 1)) / scale[i]);
+        reach[i] = share > 0 ? diameter[i] / share : 0;
+      }
+      if (share > 0) computeRooms(data, n, sizes, reach, depth, rooms);
+      for (let i = 0; i < n; ++i) {
+        let d = diameter[i];
+        if (rooms[i] > 0) d = Math.min(d, rooms[i] * share);
+        radius[i] = d * scale[i] / 2;
+      }
+    }
+
+    function addLinks() {
+      let from = [], to = [], links = [];
+      graph.forEachLink(link => {
+        let a = rowOf.get(link.fromId), b = rowOf.get(link.toId);
+        if (a === undefined || b === undefined || !(scale[a] > 0) || !(scale[b] > 0)) return;
+        from.push(a);
+        to.push(b);
+        links.push(link);
+      });
+      if (!links.length) return;
+      let colorOf = settings.linkColor;
+      if (colorOf === undefined) {
+        // As much ink as the style module gives links where they crowd
+        let pos = new Float64Array(2 * n);
+        for (let i = 0; i < n; ++i) {
+          pos[2 * i] = px[i];
+          pos[2 * i + 1] = py[i];
+        }
+        let rect = {min_x: minX, max_x: maxX, min_y: minY, max_y: maxY};
+        let crowded = linkCrowding(pos, 2, {n: links.length, from, to}, rect, 1, style.linkWidth);
+        let [low, high] = style.alpha;
+        let ink = style.ink !== undefined ? style.ink : theme.linkInk;
+        let alpha = crowded > 0 ? Math.min(high, Math.max(low, ink / crowded)) : high;
+        colorOf = colors.linkColor(alpha);
+      }
+      let colorFn = typeof colorOf === 'function' ? colorOf : () => colorOf;
+      for (let i = 0; i < links.length; ++i) {
+        let a = from[i], b = to[i];
+        if (a === b) continue;
+        let x1 = px[a], y1 = py[a], x2 = px[b], y2 = py[b];
+        if (Math.max(x1, x2) < 0 || Math.min(x1, x2) > width || Math.max(y1, y2) < 0 || Math.min(y1, y2) > height) continue;
+        let color = colorFn(links[i]) >>> 0;
+        if (!(color & 0xff)) continue;
+        picture.links.push({x1, y1, x2, y2, color: hexOf$1(color), opacity: (color & 0xff) / 255, link: links[i]});
+      }
+    }
+
+    function addNodes() {
+      let colorOf = settings.nodeColor !== undefined ? settings.nodeColor : colors.nodeColor;
+      let colorFn = typeof colorOf === 'function' ? colorOf : () => colorOf;
+      // With depth, what is nearer (a bigger scale) is drawn later, over what is farther
+      let order = [];
+      for (let i = 0; i < n; ++i) if (inside[i] && radius[i] > 0) order.push(i);
+      if (depth) order.sort((a, b) => scale[a] - scale[b] || a - b);
+      order.forEach(i => {
+        let color = colorFn(nodes[i]) >>> 0;
+        if (!(color & 0xff)) return;
+        picture.nodes.push({x: px[i], y: py[i], radius: radius[i], color: hexOf$1(color), opacity: (color & 0xff) / 255, node: nodes[i]});
+      });
+    }
+
+    function addLabels() {
+      let look = labelSettings(settings.labels === true ? {} : settings.labels);
+      let textOf = node => {
+        let text = look.text ? look.text(node) : settings.nodeLabel(node);
+        if (text === undefined || text === null || text === '') return '';
+        text = String(text);
+        return text.length > look.maxLength ? text.slice(0, look.maxLength - 1) + '…' : text;
+      };
+      let scores = computeImportance(graph, id => (rowOf.has(id) ? rowOf.get(id) : -1), n, look.importance);
+      let order = rankRows(scores);
+      let tier = tiersOf(order, scores, look.tiers, graph.getNodesCount());
+      let screen = {width, height, onScreen: inside};
+      let max = maxLabels(look, screen);
+      let halo = look.haloWidth;
+      let candidates = [], texts = new Map();
+      for (let i = 0, looked = 0; i < order.length && looked < max * LOOK_AT; ++i) {
+        let row = order[i];
+        if (!inside[row]) continue;
+        looked += 1;
+        let text = textOf(nodes[row]);
+        if (!text) continue;
+        let t = look.tiers[tier[row]] || look.tiers[look.tiers.length - 1];
+        let textWidth = settings.measure(text, `${t.weight} ${t.size}px ${look.font}`);
+        texts.set(row, {text, tier: t});
+        candidates.push({
+          row, x: px[row], y: py[row], radius: radius[row],
+          width: Math.ceil(textWidth + 2 * halo + 2), height: Math.ceil(t.size * 1.3 + 2 * halo),
+          anchor: null, forced: false
+        });
+      }
+      let placed = placeLabels(candidates, {
+        width, height, gap: look.gap, padding: paddingFor(look.padding, screen), max,
+        spacing: spacingFor(look.spacing, screen, max)
+      });
+      // The style module's labels: the theme's text on a part-see-through halo of the background
+      let ink = look.color !== undefined ? look.color >>> 0 : theme.text;
+      let haloColor = look.halo !== undefined ? look.halo >>> 0 : ((parseInt(background.slice(1), 16) << 8) | 0xb3) >>> 0;
+      picture.font = look.font;
+      placed.forEach(box => {
+        let {text, tier: t} = texts.get(box.row);
+        // The text's baseline, in the middle of the box
+        let y = box.y + box.height / 2 + t.size * 0.35;
+        let anchor = box.anchor === 'right' ? 'start' : box.anchor === 'left' ? 'end' : 'middle';
+        let x = anchor === 'start' ? box.x + halo + 1 : anchor === 'end' ? box.x + box.width - halo - 1 : box.x + box.width / 2;
+        picture.labels.push({
+          x, y, anchor, text, size: t.size, weight: t.weight,
+          // A dimmer tone mixes the text toward the halo, as the labels' shader does
+          color: mix(haloColor, ink, t.tone === undefined ? 1 : t.tone),
+          halo: hexOf$1(haloColor), haloOpacity: (haloColor & 0xff) / 255, haloWidth: halo,
+          node: nodes[box.row],
+          box: {x: box.x, y: box.y, width: box.width, height: box.height}
+        });
+      });
+    }
+  }
+
+  // '#rrggbb' of 0xRRGGBBAA
+  function hexOf$1(color) {
+    return '#' + (color >>> 8).toString(16).padStart(6, '0');
+  }
+
+  // '#rrggbb' between two 0xRRGGBBAA colors: `a` at 0, `b` at 1
+  function mix(a, b, t) {
+    let channel = shift => {
+      let from = (a >>> shift) & 255, to = (b >>> shift) & 255;
+      return Math.round(from + (to - from) * t).toString(16).padStart(2, '0');
+    };
+    return '#' + channel(24) + channel(16) + channel(8);
+  }
+
   // What the device can do, and how much layout work a frame may carry on it.
 
   // Most steps a frame runs when steps per frame are automatic
@@ -20720,6 +21208,10 @@ function grow(ArrayType, array, size) {
 
     let layout = startLayout();
     let view, fitter = null;
+    // What the style module was given, and the canvas color now: a picture is drawn by the same
+    let styleOptions = null, background = settings.background;
+    // A 2D canvas that measures label text for toSVG()
+    let measurer = null;
     try {
       view = createView(scene, Object.assign({graph, layout, theme: themeOf(hexOf(settings.background))}, settings.view, {
         camera: Object.assign({wheel: settings.wheel}, settings.view && settings.view.camera)
@@ -20772,6 +21264,7 @@ function grow(ArrayType, array, size) {
       restart,
       fit,
       setBackground,
+      toSVG: toSVG$1,
       stats,
       setStepsPerFrame(n) { stepsPerFrame = Math.max(0, Math.round(n) || 0); },
       on(name, fn) { events.on(name, fn); return api; },
@@ -20803,7 +21296,8 @@ function grow(ArrayType, array, size) {
         let style = {background: settings.background};
         // Node sizes follow the length of links
         if (springLength > 0 && springLength !== 10) style.unit = springLength / 10;
-        view.use(styleNodes, Object.assign(style, settings.style));
+        styleOptions = Object.assign(style, settings.style);
+        view.use(styleNodes, styleOptions);
       } else {
         clearTo(settings.background);
       }
@@ -20924,6 +21418,7 @@ function grow(ArrayType, array, size) {
     function setBackground(color) {
       if (disposed) return;
       hexOf(color);
+      background = color;
       let style = view.getModule('style');
       if (style) style.update({background: color});
       else clearTo(color);
@@ -20935,6 +21430,62 @@ function grow(ArrayType, array, size) {
       let rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
       scene.setClearColor(rgb[0], rgb[1], rgb[2], 1);
       view.setTheme(themeOf(hex));
+    }
+
+    /**
+     * The drawing as SVG text, as it is now: the same colors, sizes and labels, seen as the camera
+     * sees it. For a file to save, a figure, a slide.
+     *
+     * `options`: `area` ('all': the whole graph, fitted to the picture; 'screen': what the canvas
+     * shows), `width` and `height` (the canvas's size in CSS pixels; one of them keeps its shape),
+     * `labels` (as on screen; true, false or options of the labels module), `background` (false:
+     * see-through), `padding` (24 pixels around a fitted drawing), `title`.
+     */
+    function toSVG$1(options) {
+      let wanted = Object.assign({area: 'all'}, options);
+      if (wanted.area !== 'all' && wanted.area !== 'screen') {
+        throw new Error('Unknown area: ' + wanted.area + '. Expected `all` or `screen`');
+      }
+      let box = canvas.getBoundingClientRect();
+      let shown = {width: box.width || 1200, height: box.height || 800};
+      let width = wanted.width || (wanted.height ? wanted.height * shown.width / shown.height : shown.width);
+      let height = wanted.height || width * shown.height / shown.width;
+      // The camera's picture, scaled when the SVG is another size than the canvas
+      let zoom = wanted.area === 'screen' ? width / shown.width : 1;
+      let project = (x, y, z) => {
+        let at = view.toScreen(x, y, z);
+        return at && {x: at.x * zoom, y: at.y * zoom, scale: at.scale * zoom};
+      };
+      let hex = hexOf(background);
+      let picture = {
+        width, height, project,
+        fit: wanted.area === 'all',
+        background: wanted.background,
+        nodeLabel: node => view.labelOf(node),
+        measure: textWidth,
+        title: wanted.title
+      };
+      if (wanted.padding !== undefined) picture.padding = wanted.padding;
+      if (styleOptions) {
+        picture.style = Object.assign({}, styleOptions, {background: hex});
+      } else {
+        // Without the style module the view's own options color and size the drawing
+        let own = settings.view || {}, theme = THEMES[themeOf(hex)];
+        picture.style = {background: hex, minSize: own.nodeMinSize || 0, room: own.nodeRoom || 0, linkWidth: own.linkWidth || 2};
+        picture.nodeColor = own.nodeColor !== undefined ? own.nodeColor : theme.nodeColor;
+        picture.linkColor = own.linkColor !== undefined ? own.linkColor : theme.linkColor;
+        picture.nodeSize = own.nodeSize || (node => (node.data && node.data.size) || 1);
+      }
+      if (wanted.labels !== undefined) picture.labels = wanted.labels;
+      else if (view.getModule('labels')) picture.labels = settings.labels && typeof settings.labels === 'object' ? settings.labels : true;
+      return toSVG(graph, layout, picture);
+    }
+
+    // A text's width in pixels, as the page's fonts draw it
+    function textWidth(text, font) {
+      if (!measurer) measurer = document.createElement('canvas').getContext('2d');
+      measurer.font = font;
+      return measurer.measureText(text).width;
     }
 
     /** Back to the whole drawing, following it again */
@@ -32408,6 +32959,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   exports.PALETTE = PALETTE;
   exports.createGraph = createGraph;
   exports.createLayout = createLayout;
+  exports.createPicture = createPicture;
   exports.createScene = createScene;
   exports.createView = createView;
   exports.dragNodes = dragNodes;
@@ -32418,6 +32970,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   exports.inspectNodes = inspectNodes;
   exports.labelNodes = labelNodes;
   exports.navigateNodes = navigateNodes;
+  exports.pictureToSVG = pictureToSVG;
   exports.placeNodes = placeNodes;
   exports.pulseNodes = pulseNodes;
   exports.render = render;
@@ -32425,6 +32978,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   exports.selectNodes = selectNodes;
   exports.stepsForFrame = stepsForFrame;
   exports.styleNodes = styleNodes;
+  exports.toSVG = toSVG;
   exports.version = version;
 
 }));

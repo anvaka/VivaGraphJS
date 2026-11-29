@@ -34,6 +34,7 @@
   <div id="controls">
     <select id="pick" aria-label="Graph"></select>
     <button id="theme"></button>
+    <button id="save" title="Save the whole drawing as an SVG file">SVG</button>
   </div>
   <p id="text">Loading…</p>
   <p id="credit"></p>
@@ -77,6 +78,16 @@
     paint();
   };
   systemLight.addEventListener('change', paint);
+
+  // The drawing as a file: the whole graph as it is now, in the look of now
+  document.getElementById('save').onclick = () => {
+    if (!viva) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([viva.toSVG()], {type: 'image/svg+xml'}));
+    link.download = pick.value + '.svg';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
 
   let viva = null, turn = 0;
   show();
