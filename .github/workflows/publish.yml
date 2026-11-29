@@ -18,13 +18,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.x   # its npm (11.5.1 or later) knows trusted publishing
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false   # a release never reads a cache that others can write
       - name: The tag names the version of package.json, on master
         id: version
         run: |
